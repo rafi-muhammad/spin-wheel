@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎡 Spin Wheel</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0a10;
+      --surface:   #13131c;
+      --surface2:  #1a1a26;
+      --border:    #252535;
+      --accent:    #f0c040;
+      --accent2:   #e05c5c;
+      --text:      #e8e8f0;
+      --muted:     #6060a0;
+      --radius:    12px;
+      --font-head: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* ===== HEADER ===== */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      z-index: 1;
+    }
+    header .logo {
+      font-family: var(--font-head); font-size: 1.5rem; font-weight: 800;
+      color: var(--accent); letter-spacing: -0.5px;
+      cursor: pointer; user-select: none; position: relative;
+      display: flex; align-items: center; gap: 6px;
+    }
+
+    /* ===== PRIORITY SLIDE PANEL ===== */
+    #priorityPanel {
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height .35s ease, opacity .25s ease, margin .35s ease;
+      margin-bottom: 0;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #priorityPanel.open {
+      max-height: 260px;
+      opacity: 1;
+      margin-bottom: 4px;
+    }
+    #priorityPanel .priority-title {
+      font-family: var(--font-head); font-size: .68rem; font-weight: 700;
+      letter-spacing: 2px; text-transform: uppercase; color: var(--accent);
+      padding-top: 4px;
+    }
+    #priorityPanel .priority-hint {
+      font-size: .72rem; color: var(--muted); line-height: 1.4;
+    }
+    #priorityPanel .priority-divider {
+      border: none; border-top: 1px solid var(--border); margin: 0;
+    }
+
+    header .sub  { font-size: .8rem; color: var(--muted); font-weight: 300; }
+
+    /* ===== MAIN LAYOUT ===== */
+    main {
+      display: grid;
+      grid-template-columns: 280px 1fr 260px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      height: 0; /* force flex child to respect parent height */
+    }
+
+    .panel {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+      height: 100%;
+      min-height: 0;
+    }
+    .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+    .panel-title { font-family: var(--font-head); font-size: .7rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+
+    label { font-size: .8rem; color: var(--muted); display: block; margin-bottom: 5px; }
+    textarea, input[type="number"] {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text); font-family: var(--font-body);
+      font-size: .82rem; padding: 10px 12px; resize: vertical; transition: border-color .2s; outline: none;
+    }
+    textarea:focus, input[type="number"]:focus { border-color: var(--accent); }
+    input[type="number"] { resize: none; }
+
+    .mode-toggle { display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .mode-toggle button { flex: 1; padding: 8px 4px; background: none; border: none; color: var(--muted); font-family: var(--font-body); font-size: .78rem; cursor: pointer; transition: background .2s, color .2s; }
+    .mode-toggle button.active { background: var(--accent); color: #000; font-weight: 700; }
+
+    .btn { display: block; width: 100%; padding: 10px; border: none; border-radius: var(--radius); font-family: var(--font-head); font-size: .88rem; font-weight: 700; cursor: pointer; transition: opacity .2s, transform .1s; letter-spacing: .5px; }
+    .btn:hover  { opacity: .88; }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--accent);  color: #000; }
+    .btn-danger  { background: var(--accent2); color: #fff; }
+    .btn-ghost   { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn:disabled { opacity: .35; cursor: not-allowed; }
+
+    .error-msg { background: rgba(224,92,92,.15); border: 1px solid var(--accent2); border-radius: 8px; padding: 9px 12px; font-size: .78rem; color: var(--accent2); display: none; }
+    .error-msg.show { display: block; }
+
+    /* ===== CENTER COLUMN ===== */
+    .center-col {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; padding: 28px 24px; background: var(--bg); position: relative; overflow: hidden;
+    }
+
+    /* Atmospheric glow background — animates during spin */
+    .center-col::before {
+      content: '';
+      position: absolute;
+      width: 600px; height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(240,192,64,0.06) 0%, transparent 70%);
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      transition: opacity .5s;
+      pointer-events: none;
+    }
+    .center-col.spinning::before {
+      animation: pulseGlow 1s ease-in-out infinite alternate;
+    }
+    @keyframes pulseGlow {
+      from { background: radial-gradient(circle, rgba(240,192,64,0.06) 0%, transparent 70%); }
+      to   { background: radial-gradient(circle, rgba(240,192,64,0.18) 0%, transparent 70%); }
+    }
+
+    /* Dramatic slow-down overlay — flashes when nearly stopped */
+    #dramaticOverlay {
+      position: absolute; inset: 0;
+      background: rgba(240,192,64,0);
+      pointer-events: none;
+      transition: background .1s;
+      z-index: 2;
+    }
+    #dramaticOverlay.flash {
+      animation: dramaticFlash .3s ease-out;
+    }
+    @keyframes dramaticFlash {
+      0%   { background: rgba(240,192,64,0.18); }
+      100% { background: rgba(240,192,64,0); }
+    }
+
+    /* ===== WHEEL WRAPPER ===== */
+    .wheel-wrapper {
+      position: relative; display: flex; align-items: center; justify-content: center;
+      transition: transform .05s;
+      z-index: 1;
+    }
+    /* Shake animation for dramatic stop */
+    .wheel-wrapper.shake {
+      animation: shakeStop .5s cubic-bezier(.36,.07,.19,.97);
+    }
+    @keyframes shakeStop {
+      0%,100% { transform: translateX(0) rotate(0deg); }
+      15%     { transform: translateX(-6px) rotate(-.4deg); }
+      30%     { transform: translateX(6px)  rotate(.4deg); }
+      45%     { transform: translateX(-4px) rotate(-.2deg); }
+      60%     { transform: translateX(4px)  rotate(.2deg); }
+      75%     { transform: translateX(-2px); }
+      90%     { transform: translateX(2px); }
+    }
+
+    /* Arrow pointer — bounces during tick */
+    #arrowPointer {
+      position: absolute;
+      right: -18px; top: 50%;
+      transform: translateY(-50%);
+      width: 0; height: 0;
+      border-top: 16px solid transparent;
+      border-bottom: 16px solid transparent;
+      border-right: 32px solid var(--accent);
+      filter: drop-shadow(0 0 8px rgba(240,192,64,.8));
+      z-index: 10;
+      transition: filter .05s;
+    }
+    #arrowPointer.tick {
+      animation: arrowTick .08s ease-out;
+    }
+    @keyframes arrowTick {
+      0%   { transform: translateY(-50%) scaleX(1); filter: drop-shadow(0 0 8px rgba(240,192,64,.8)); }
+      40%  { transform: translateY(-50%) scaleX(.7) translateX(6px); filter: drop-shadow(0 0 18px rgba(240,192,64,1)); }
+      100% { transform: translateY(-50%) scaleX(1); filter: drop-shadow(0 0 8px rgba(240,192,64,.8)); }
+    }
+
+    #wheelCanvas {
+      border-radius: 50%;
+      box-shadow: 0 0 40px rgba(240,192,64,.15), 0 0 0 4px var(--border);
+      transition: box-shadow .3s;
+    }
+    #wheelCanvas.spinning-glow {
+      box-shadow: 0 0 80px rgba(240,192,64,.4), 0 0 0 4px rgba(240,192,64,.6);
+    }
+
+    .wheel-hub {
+      position: absolute; width: 46px; height: 46px;
+      background: var(--bg); border: 3px solid var(--accent);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; z-index: 5;
+      box-shadow: 0 0 20px rgba(240,192,64,.3);
+    }
+    .wheel-hub.spinning-hub {
+      animation: hubSpin .3s linear infinite;
+    }
+    @keyframes hubSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    /* ===== SPIN BUTTON ===== */
+    #btnSpin {
+      width: 200px; padding: 14px; font-size: 1.1rem; border-radius: 50px;
+      background: var(--accent); color: #000; border: none;
+      font-family: var(--font-head); font-weight: 800; letter-spacing: 1px; cursor: pointer;
+      box-shadow: 0 6px 24px rgba(240,192,64,.4);
+      transition: transform .15s, box-shadow .15s, opacity .2s;
+      position: relative; z-index: 1;
+    }
+    #btnSpin:hover   { transform: translateY(-3px); box-shadow: 0 12px 36px rgba(240,192,64,.55); }
+    #btnSpin:active  { transform: translateY(0); }
+    #btnSpin:disabled{ opacity: .3; cursor: not-allowed; transform: none; }
+    #btnSpin.pulsing {
+      animation: btnPulse .8s ease-in-out infinite alternate;
+    }
+    @keyframes btnPulse {
+      from { box-shadow: 0 6px 24px rgba(240,192,64,.4); }
+      to   { box-shadow: 0 6px 40px rgba(240,192,64,.85); }
+    }
+
+    /* ===== COUNTDOWN OVERLAY (suspense phase) ===== */
+    #suspenseBar {
+      width: 220px; height: 4px; background: var(--surface2); border-radius: 4px;
+      overflow: hidden; opacity: 0; transition: opacity .3s;
+    }
+    #suspenseBar.show { opacity: 1; }
+    #suspenseFill {
+      height: 100%; width: 0%; background: var(--accent);
+      transition: width .1s linear;
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* ===== STATUS BAR ===== */
+    .status-bar { font-size: .78rem; color: var(--muted); text-align: center; position: relative; z-index: 1; }
+    .status-bar span { color: var(--accent); font-weight: 600; }
+
+    /* ===== WINNER POPUP ===== */
+    #winnerPopup {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0); z-index: 200;
+      align-items: center; justify-content: center;
+      transition: background .4s, backdrop-filter .4s;
+    }
+    #winnerPopup.show { display: flex; }
+
+    .popup-box {
+      background: linear-gradient(145deg, #1e1e2e, #16161f);
+      border: 2px solid var(--accent);
+      border-radius: 24px;
+      padding: 40px 50px;
+      text-align: center; max-width: 420px; width: 90%;
+      box-shadow: 0 0 80px rgba(240,192,64,.4), 0 30px 60px rgba(0,0,0,.6);
+      transform: scale(.6) translateY(40px);
+      opacity: 0;
+      transition: transform .5s cubic-bezier(.34,1.56,.64,1), opacity .4s ease;
+      position: relative; overflow: hidden;
+    }
+    #winnerPopup.visible .popup-box {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    /* Confetti-like shimmer behind popup */
+    .popup-box::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, rgba(240,192,64,.12) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .popup-trophy    { font-size: 3.5rem; display: block; margin-bottom: 6px; animation: trophyBounce 1s ease infinite alternate; }
+    @keyframes trophyBounce {
+      from { transform: translateY(0) rotate(-5deg); }
+      to   { transform: translateY(-8px) rotate(5deg); }
+    }
+
+    /* ===== GRAND FINALE (rank 1) ===== */
+    #winnerPopup.finale .popup-box {
+      border-color: #ffd700;
+      box-shadow: 0 0 120px rgba(255,215,0,.6), 0 0 40px rgba(255,215,0,.4), 0 30px 60px rgba(0,0,0,.6);
+      background: linear-gradient(145deg, #1e1e2e, #1a1208);
+    }
+    #winnerPopup.finale .popup-box::before {
+      background: radial-gradient(ellipse at 50% 0%, rgba(255,215,0,.22) 0%, transparent 65%);
+      animation: finaleShimmer 1.5s ease-in-out infinite alternate;
+    }
+    @keyframes finaleShimmer {
+      from { opacity: .7; }
+      to   { opacity: 1; }
+    }
+    .finale-crown {
+      font-size: 4rem; display: block; margin-bottom: 4px;
+      animation: crownFloat 1.2s ease-in-out infinite alternate;
+    }
+    @keyframes crownFloat {
+      from { transform: translateY(0) scale(1) rotate(-6deg); filter: drop-shadow(0 0 12px #ffd700); }
+      to   { transform: translateY(-10px) scale(1.08) rotate(6deg); filter: drop-shadow(0 0 28px #ffd700); }
+    }
+    .finale-label {
+      font-size: .8rem; letter-spacing: 4px; text-transform: uppercase;
+      color: #ffd700; margin-bottom: 8px; font-family: var(--font-head); font-weight: 700;
+      animation: labelPulse 1s ease-in-out infinite alternate;
+    }
+    @keyframes labelPulse {
+      from { opacity: .7; text-shadow: 0 0 8px rgba(255,215,0,.4); }
+      to   { opacity: 1; text-shadow: 0 0 20px rgba(255,215,0,.9); }
+    }
+    .finale-name {
+      font-family: var(--font-head); font-size: 2.6rem; font-weight: 800;
+      color: #ffd700; word-break: break-word; line-height: 1.1;
+      text-shadow: 0 0 40px rgba(255,215,0,.8), 0 0 80px rgba(255,215,0,.4);
+      animation: nameGlow 1.5s ease-in-out infinite alternate;
+    }
+    @keyframes nameGlow {
+      from { text-shadow: 0 0 20px rgba(255,215,0,.6); }
+      to   { text-shadow: 0 0 50px rgba(255,215,0,1), 0 0 100px rgba(255,215,0,.5); }
+    }
+    .finale-close {
+      margin-top: 28px; padding: 13px 44px;
+      background: linear-gradient(135deg, #ffd700, #f0a000);
+      color: #000; border: none; border-radius: 50px;
+      font-family: var(--font-head); font-weight: 800; font-size: 1rem; cursor: pointer;
+      box-shadow: 0 4px 24px rgba(255,215,0,.5);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .finale-close:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(255,215,0,.8); }
+    .popup-winner-label { font-size: .75rem; color: var(--muted); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 10px; }
+    .popup-winner-name  {
+      font-family: var(--font-head); font-size: 2.2rem; font-weight: 800;
+      color: var(--accent); word-break: break-word; line-height: 1.1;
+      text-shadow: 0 0 30px rgba(240,192,64,.6);
+    }
+    .popup-winner-order { font-size: .82rem; color: var(--muted); margin-top: 8px; }
+    .popup-close {
+      margin-top: 26px; padding: 12px 38px;
+      background: var(--accent); color: #000; border: none; border-radius: 50px;
+      font-family: var(--font-head); font-weight: 700; font-size: .95rem; cursor: pointer;
+      box-shadow: 0 4px 20px rgba(240,192,64,.4);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .popup-close:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(240,192,64,.6); }
+
+    .popup-hint {
+      font-size: .78rem; color: var(--muted); margin-top: 14px;
+      line-height: 1.5;
+    }
+    .popup-hint strong { color: var(--text); }
+
+    .popup-confirm-text {
+      font-size: .88rem; color: var(--text); margin-top: 20px; margin-bottom: 16px;
+      line-height: 1.5;
+    }
+    .popup-confirm-text strong { color: var(--accent); }
+
+    .popup-confirm-btns {
+      display: flex; gap: 10px; justify-content: center; margin-top: 4px;
+    }
+    .popup-btn-cancel {
+      padding: 10px 24px; background: var(--surface2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 50px;
+      font-family: var(--font-head); font-weight: 700; font-size: .88rem; cursor: pointer;
+      transition: opacity .2s;
+    }
+    .popup-btn-cancel:hover { opacity: .75; }
+    .popup-btn-confirm {
+      padding: 10px 28px; background: var(--accent); color: #000; border: none; border-radius: 50px;
+      font-family: var(--font-head); font-weight: 700; font-size: .88rem; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(240,192,64,.4);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .popup-btn-confirm:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(240,192,64,.6); }
+
+    /* Particle burst container */
+    #particles { position: fixed; inset: 0; pointer-events: none; z-index: 199; }
+    .particle {
+      position: absolute; width: 8px; height: 8px; border-radius: 2px;
+      animation: particleFly var(--dur) ease-out forwards;
+    }
+    @keyframes particleFly {
+      0%   { transform: translate(0,0) rotate(0deg) scale(1); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0); opacity: 0; }
+    }
+
+    /* ===== RESULTS LIST ===== */
+    .winner-list { display: flex; flex-direction: column; gap: 8px; flex: 1; overflow-y: auto; }
+    .winner-item {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface2); border-radius: 8px; padding: 9px 12px;
+      animation: slideIn .3s ease;
+    }
+    @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    .winner-num {
+      width: 22px; height: 22px; background: var(--accent); color: #000;
+      border-radius: 50%; font-size: .7rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .winner-name-text { font-size: .85rem; font-weight: 500; flex: 1; word-break: break-word; }
+
+    .controlled-section { display: none; }
+    .controlled-section.show { display: flex; flex-direction: column; gap: 6px; }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    .empty-state { text-align: center; color: var(--muted); font-size: .82rem; padding: 20px 0; }
+    .empty-state .icon { font-size: 2rem; display: block; margin-bottom: 6px; }
+
+    /* Screen flash on winner reveal */
+    #screenFlash {
+      position: fixed; inset: 0; pointer-events: none; z-index: 198;
+      background: rgba(240,192,64,0);
+    }
+    #screenFlash.bang {
+      animation: screenBang .6s ease-out forwards;
+    }
+    @keyframes screenBang {
+      0%   { background: rgba(240,192,64,.35); }
+      100% { background: rgba(240,192,64,0); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo" id="logoBtn" onclick="togglePriorityPanel()">
+    🎡 SpinWheel
+  </div>
+</header>
+
+<main>
+  <!-- LEFT PANEL -->
+  <aside class="panel">
+    <!-- PRIORITY PANEL — hidden, slides in when logo clicked -->
+    <div id="priorityPanel">
+      <div class="priority-title">🎯 Prioritas Menang</div>
+      <div>
+        <label for="controlledList">Nama Prioritas <small style="color:var(--muted)">(1 nama per baris)</small></label>
+        <textarea id="controlledList" rows="5" placeholder="Nama yang diprioritaskan menang...&#10;(urut sesuai putaran)"></textarea>
+      </div>
+      <div class="priority-hint">Jumlah nama harus sama dengan <strong style="color:var(--text)">Jumlah Pemenang</strong>. Kosongkan untuk mode random.</div>
+      <hr class="priority-divider" />
+    </div>
+
+    <div class="panel-title">⚙ Pengaturan</div>
+    <div>
+      <label for="nameList">Daftar Nama <small style="color:var(--muted)">(1 nama per baris)</small></label>
+      <textarea id="nameList" rows="10" placeholder="Andi&#10;Budi&#10;Citra&#10;..."></textarea>
+    </div>
+    <div>
+      <label for="winnerCount">Jumlah Pemenang</label>
+      <input type="number" id="winnerCount" min="1" value="1" />
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+    <button class="btn btn-ghost" onclick="applyNames()">✔ Terapkan Nama</button>
+    <button class="btn btn-danger" onclick="resetAll()">↺ Reset Semua</button>
+  </aside>
+
+  <!-- CENTER COLUMN -->
+  <section class="center-col" id="centerCol">
+    <div id="dramaticOverlay"></div>
+    <div class="status-bar" id="statusBar">Masukkan nama dan klik <span>Terapkan</span></div>
+
+    <div class="wheel-wrapper" id="wheelWrapper">
+      <canvas id="wheelCanvas" width="460" height="460"></canvas>
+      <div class="wheel-hub" id="wheelHub">🎡</div>
+      <div id="arrowPointer"></div>
+    </div>
+
+    <div id="suspenseBar"><div id="suspenseFill"></div></div>
+    <button id="btnSpin" onclick="startSpin()" disabled>PUTAR!</button>
+  </section>
+
+  <!-- RIGHT PANEL -->
+  <aside class="panel">
+    <div class="panel-title">🏆 Hasil Pemenang</div>
+    <div class="winner-list" id="winnerList">
+      <div class="empty-state"><span class="icon">🏅</span>Pemenang akan muncul di sini</div>
+    </div>
+    <button class="btn btn-ghost" id="btnCopyResults" onclick="copyResults()" style="display:none">📋 Salin Hasil</button>
+  </aside>
+</main>
+
+<!-- WINNER POPUP -->
+<div id="winnerPopup">
+  <div class="popup-box">
+    <span class="popup-trophy">🏆</span>
+    <div class="popup-winner-label">Pemenang</div>
+    <div class="popup-winner-name" id="popupName">—</div>
+    <div class="popup-winner-order" id="popupOrder"></div>
+
+    <!-- Step 1: initial reveal -->
+    <div id="popupStep1">
+      <button class="popup-close" onclick="showConfirmStep()">Lanjut ➜</button>
+    </div>
+
+    <!-- Step 2: confirmation -->
+    <div id="popupStep2" style="display:none">
+      <p class="popup-confirm-text">Lanjut ke spin berikutnya dan hapus <strong id="popupConfirmName"></strong> dari wheel?</p>
+      <div class="popup-confirm-btns">
+        <button class="popup-btn-cancel" onclick="cancelConfirm()">← Kembali</button>
+        <button class="popup-btn-confirm" onclick="closePopup()">✓ Ya, Lanjut</button>
+      </div>
+    </div>
+
+    <!-- Step FINALE: rank 1, no continue button -->
+    <div id="popupFinale" style="display:none">
+      <span class="finale-crown">👑</span>
+      <div class="finale-label">🎉 JUARA PERTAMA 🎉</div>
+      <div class="finale-name" id="popupFinaleName">—</div>
+      <button class="finale-close" onclick="closeFinale()">🎊 Selesai!</button>
+    </div>
+  </div>
+</div>
+
+<!-- PARTICLES & SCREEN FLASH -->
+<div id="particles"></div>
+<div id="screenFlash"></div>
+
+<script>
+  // ============================================================
+  // STATE
+  // ============================================================
+  let names      = [];
+  let winners    = [];
+  let controlled = [];
+  let spinning   = false;
+  let rotation   = 0;
+  let animId     = null;
+
+  // Dramatic spin phases
+  let phase      = 'idle'; // 'fast' | 'suspense' | 'idle'
+  let lastTickAngle = 0;   // untuk mendeteksi kapan jarum melintasi segmen baru
+
+  const COLORS = [
+    '#f72585','#7209b7','#3a0ca3','#4361ee','#4cc9f0',
+    '#06d6a0','#f8961e','#f94144','#90be6d','#e9c46a',
+    '#264653','#e76f51','#2d6a4f','#c77dff','#ff6b6b',
+    '#ff9f1c','#2ec4b6','#e71d36','#011627','#fdffb6'
+  ];
+
+  const canvas   = document.getElementById('wheelCanvas');
+  const ctx      = canvas.getContext('2d');
+  const CX = canvas.width  / 2;
+  const CY = canvas.height / 2;
+  const R  = CX - 12;
+
+  // ============================================================
+  // AUDIO — Web Audio API tick & reveal sounds
+  // ============================================================
+  let audioCtx = null;
+
+  function getAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  /** Tick sound when arrow crosses segment boundary */
+  function playTick(speed) {
+    try {
+      const ac  = getAudioCtx();
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.connect(gain); gain.connect(ac.destination);
+      // Pitch goes up as wheel slows (more suspenseful)
+      osc.frequency.value = 300 + (1 - Math.min(speed, 1)) * 600;
+      osc.type = 'triangle';
+      gain.gain.setValueAtTime(.18, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .06);
+      osc.start(ac.currentTime);
+      osc.stop(ac.currentTime + .06);
+    } catch(e) {}
+  }
+
+  /** Dramatic drum-roll crescendo for final reveal */
+  function playReveal() {
+    try {
+      const ac = getAudioCtx();
+      // Low boom
+      const osc1 = ac.createOscillator();
+      const g1   = ac.createGain();
+      osc1.connect(g1); g1.connect(ac.destination);
+      osc1.frequency.value = 80;
+      osc1.type = 'sine';
+      g1.gain.setValueAtTime(.6, ac.currentTime);
+      g1.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .8);
+      osc1.start(ac.currentTime);
+      osc1.stop(ac.currentTime + .8);
+      // High shimmer
+      const osc2 = ac.createOscillator();
+      const g2   = ac.createGain();
+      osc2.connect(g2); g2.connect(ac.destination);
+      osc2.frequency.value = 880;
+      osc2.type = 'sine';
+      g2.gain.setValueAtTime(.15, ac.currentTime);
+      g2.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .5);
+      osc2.start(ac.currentTime);
+      osc2.stop(ac.currentTime + .5);
+    } catch(e) {}
+  }
+
+  // ============================================================
+  // PRIORITY PANEL TOGGLE (via logo click)
+  // ============================================================
+  function togglePriorityPanel() {
+    document.getElementById('priorityPanel').classList.toggle('open');
+  }
+
+  // ============================================================
+  // APPLY NAMES
+  // ============================================================
+  function applyNames() {
+    const raw    = document.getElementById('nameList').value;
+    const parsed = raw.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+    const unique = [...new Set(parsed)];
+
+    if (unique.length < 2) { showError('Masukkan minimal 2 nama yang berbeda.'); return; }
+
+    const wCount = parseInt(document.getElementById('winnerCount').value);
+    if (isNaN(wCount) || wCount < 1) { showError('Jumlah pemenang harus minimal 1.'); return; }
+    if (wCount > unique.length)       { showError(`Jumlah pemenang (${wCount}) tidak boleh melebihi jumlah nama (${unique.length}).`); return; }
+
+    // Auto-detect mode: if controlledList has content, use controlled mode
+    const ctrlRaw = document.getElementById('controlledList').value;
+    const ctrl = ctrlRaw.split('\n').map(s=>s.trim()).filter(s=>s.length>0);
+    const mode = ctrl.length > 0 ? 'controlled' : 'random';
+
+    if (mode === 'controlled') {
+      const validCtrl = ctrl.filter(n => unique.includes(n));
+      if (validCtrl.length > wCount) {
+        showError(`Jumlah nama prioritas (${validCtrl.length}) melebihi jumlah pemenang (${wCount}). Kurangi nama prioritas.`);
+        return;
+      }
+      hideError();
+      controlled = validCtrl.slice(0, wCount);
+    } else {
+      hideError();
+      controlled = [];
+    }
+    names   = [...unique];
+    winners = [];
+    rotation = 0;
+    lastTickAngle = 0;
+
+    drawWheel();
+    updateStatus();
+    renderWinnerList();
+    document.getElementById('btnSpin').disabled = false;
+    document.getElementById('btnSpin').classList.add('pulsing');
+    document.getElementById('btnCopyResults').style.display = 'none';
+  }
+
+  // ============================================================
+  // DRAW WHEEL
+  // ============================================================
+  function drawWheel(highlightIndex = -1) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (names.length === 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CX, CY, R, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1a26';
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    const segAngle = (Math.PI * 2) / names.length;
+
+    names.forEach((name, i) => {
+      const startAngle = rotation + i * segAngle;
+      const endAngle   = startAngle + segAngle;
+      const color      = COLORS[i % COLORS.length];
+      const isHighlight = (i === highlightIndex);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(CX, CY);
+      ctx.arc(CX, CY, isHighlight ? R + 6 : R, startAngle, endAngle);
+      ctx.closePath();
+
+      if (isHighlight) {
+        // Glowing highlight for segment under arrow
+        const grad = ctx.createRadialGradient(CX, CY, 0, CX, CY, R + 6);
+        grad.addColorStop(0, '#fff');
+        grad.addColorStop(.3, color);
+        grad.addColorStop(1, color);
+        ctx.fillStyle = grad;
+        ctx.shadowColor = color;
+        ctx.shadowBlur  = 30;
+      } else {
+        ctx.fillStyle = color;
+      }
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Label
+      ctx.save();
+      ctx.translate(CX, CY);
+      ctx.rotate(startAngle + segAngle / 2);
+      const fontSize = names.length > 30 ? 9 : names.length > 15 ? 11 : 13;
+      ctx.font = `bold ${fontSize}px 'DM Sans', sans-serif`;
+      ctx.fillStyle = isHighlight ? '#000' : '#fff';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.7)';
+      ctx.shadowBlur  = 4;
+      const maxLen = names.length > 20 ? 8 : 14;
+      const label  = name.length > maxLen ? name.slice(0, maxLen - 1) + '…' : name;
+      ctx.fillText(label, R - 10, 0);
+      ctx.restore();
+    });
+
+    // Outer ring
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(CX, CY, R, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ============================================================
+  // WHICH SEGMENT IS UNDER THE ARROW (pointing right = 0 rad)
+  // ============================================================
+  function getSegmentUnderArrow() {
+    if (names.length === 0) return -1;
+    const segAngle  = (Math.PI * 2) / names.length;
+    const TWO_PI    = Math.PI * 2;
+    // Arrow at angle 0. We need which segment contains angle 0.
+    // Segment i occupies [rotation + i*segAngle, rotation + (i+1)*segAngle]
+    // Normalise: offset = (0 - rotation) mod 2π
+    const offset = (((0 - rotation) % TWO_PI) + TWO_PI) % TWO_PI;
+    return Math.floor(offset / segAngle) % names.length;
+  }
+
+  // ============================================================
+  // SPIN LOGIC
+  // ============================================================
+  function startSpin() {
+    if (spinning || names.length === 0) return;
+
+    // Unlock audio context on first user gesture
+    try { getAudioCtx().resume(); } catch(e) {}
+
+    spinning = true;
+    document.getElementById('btnSpin').disabled = true;
+    document.getElementById('btnSpin').classList.remove('pulsing');
+    document.getElementById('centerCol').classList.add('spinning');
+    document.getElementById('wheelCanvas').classList.add('spinning-glow');
+    document.getElementById('wheelHub').classList.add('spinning-hub');
+
+    // Determine winner
+    // Priority: controlled[0] = juara 1 (keluar TERAKHIR), controlled[last] = keluar duluan
+    // wCount=3, controlled=[alex,coki]: 
+    //   putaran 1 (rank 3) → random
+    //   putaran 2 (rank 2) → coki (controlled[1])
+    //   putaran 3 (rank 1) → alex (controlled[0])
+    // Formula: putaran ke-(winners.length+1), rank = wCount - winners.length
+    // Controlled slot: controlled[rank-1] if rank <= controlled.length
+    const wCount2 = parseInt(document.getElementById('winnerCount').value) || 1;
+    const currentRank = wCount2 - winners.length;
+    let targetName;
+    if (controlled.length > 0 && currentRank <= controlled.length) {
+      // This rank has a controlled name
+      const candidate = controlled[currentRank - 1];
+      if (names.includes(candidate)) {
+        targetName = candidate;
+      } else {
+        // Fallback random, exclude remaining controlled candidates
+        const remaining = controlled.slice(0, currentRank).filter(n => names.includes(n));
+        const pool = names.filter(n => !remaining.includes(n));
+        targetName = (pool.length > 0 ? pool : names)[Math.floor(Math.random() * (pool.length > 0 ? pool : names).length)];
+      }
+    } else {
+      // Random round — exclude names reserved for future controlled slots
+      const reserved = controlled.slice(0, currentRank).filter(n => names.includes(n));
+      const pool = names.filter(n => !reserved.includes(n));
+      targetName = (pool.length > 0 ? pool : names)[Math.floor(Math.random() * (pool.length > 0 ? pool : names).length)];
+    }
+
+    // Calculate final rotation so arrow lands on target
+    const TWO_PI      = Math.PI * 2;
+    const segAngle    = TWO_PI / names.length;
+    const targetIndex = names.indexOf(targetName);
+    const segMid      = targetIndex * segAngle + segAngle / 2;
+    const curNorm     = ((rotation % TWO_PI) + TWO_PI) % TWO_PI;
+    const needed      = (((-segMid) % TWO_PI) + TWO_PI) % TWO_PI;
+    let   delta       = needed - curNorm;
+    if (delta <= 0) delta += TWO_PI;
+
+    // Extra spins: a lot so it feels fast at start
+    const extraSpins = (8 + Math.floor(Math.random() * 5)) * TWO_PI;
+    // Small jitter within segment
+    const jitter     = (Math.random() - 0.5) * segAngle * 0.5;
+    const finalRot   = rotation + delta + extraSpins + jitter;
+
+    animateSpin(rotation, finalRot, targetName);
+  }
+
+  /**
+   * Multi-phase dramatic animation:
+   * Phase 1 (0%–55%): Fast, ease-in then constant — exciting burst
+   * Phase 2 (55%–80%): Deceleration begins
+   * Phase 3 (80%–100%): VERY slow crawl — maximum suspense, tick sounds pitch up
+   */
+  function animateSpin(startRot, endRot, targetName) {
+    const totalDist  = endRot - startRot;
+    const duration   = 7500; // longer = more dramatic
+    const startTime  = performance.now();
+
+    // Suspense bar
+    const suspenseBar  = document.getElementById('suspenseBar');
+    const suspenseFill = document.getElementById('suspenseFill');
+    let   suspenseShown = false;
+
+    function dramaticEase(t) {
+      // Custom easing: fast launch, very slow dramatic end
+      if (t < 0.55) {
+        // Ease-in-out for first 55% (fast phase)
+        const t2 = t / 0.55;
+        return 0.55 * (t2 < 0.5 ? 2*t2*t2 : -1+(4-2*t2)*t2) * 0.92;
+      } else if (t < 0.80) {
+        // Deceleration
+        const t2 = (t - 0.55) / 0.25;
+        return 0.505 + 0.30 * (1 - Math.pow(1 - t2, 2));
+      } else {
+        // Agonising crawl — last 20% covers only ~8% of total distance
+        const t2 = (t - 0.80) / 0.20;
+        return 0.805 + 0.195 * (1 - Math.pow(1 - t2, 4));
+      }
+    }
+
+    function frame(now) {
+      const elapsed = now - startTime;
+      const t       = Math.min(elapsed / duration, 1);
+      const eased   = dramaticEase(t);
+
+      rotation = startRot + totalDist * eased;
+      drawWheel();
+
+      // — Tick detection —
+      const TWO_PI   = Math.PI * 2;
+      const segAngle = names.length > 0 ? TWO_PI / names.length : TWO_PI;
+      const normRot  = ((rotation % TWO_PI) + TWO_PI) % TWO_PI;
+      const segPassed = Math.floor(normRot / segAngle);
+      const lastSeg   = Math.floor(((lastTickAngle % TWO_PI + TWO_PI) % TWO_PI) / segAngle);
+
+      if (segPassed !== lastSeg) {
+        lastTickAngle = normRot;
+        // Speed = derivative of eased position
+        const speed   = t < 0.80 ? Math.max(0.1, 1 - t) : 0.05;
+        playTick(speed);
+        // Arrow bounce
+        const arrow = document.getElementById('arrowPointer');
+        arrow.classList.remove('tick');
+        void arrow.offsetWidth; // reflow
+        arrow.classList.add('tick');
+        // Flash overlay subtly during fast phase
+        if (t < 0.60) {
+          const ov = document.getElementById('dramaticOverlay');
+          ov.classList.remove('flash');
+          void ov.offsetWidth;
+          ov.classList.add('flash');
+        }
+      }
+
+      // — Suspense bar appears in final 20% —
+      if (t >= 0.80 && !suspenseShown) {
+        suspenseShown = true;
+        suspenseBar.classList.add('show');
+      }
+      if (t >= 0.80) {
+        const pct = (t - 0.80) / 0.20 * 100;
+        suspenseFill.style.width = pct + '%';
+      }
+
+      if (t < 1) {
+        animId = requestAnimationFrame(frame);
+      } else {
+        // ===== SPIN COMPLETE =====
+        spinning  = false;
+        rotation  = endRot % TWO_PI;
+        drawWheel();
+
+        // Stop suspense bar
+        suspenseBar.classList.remove('show');
+        suspenseFill.style.width = '0%';
+        document.getElementById('centerCol').classList.remove('spinning');
+        document.getElementById('wheelCanvas').classList.remove('spinning-glow');
+        document.getElementById('wheelHub').classList.remove('spinning-hub');
+
+        // Shake + flash + sound
+        const wrapper = document.getElementById('wheelWrapper');
+        wrapper.classList.remove('shake');
+        void wrapper.offsetWidth;
+        wrapper.classList.add('shake');
+
+        const flash = document.getElementById('screenFlash');
+        flash.classList.remove('bang');
+        void flash.offsetWidth;
+        flash.classList.add('bang');
+
+        playReveal();
+
+        // Highlight winning segment briefly
+        const winIdx = getSegmentUnderArrow();
+        let   hl = 0;
+        const hlInterval = setInterval(() => {
+          drawWheel(winIdx);
+          hl++;
+          if (hl > 5) { clearInterval(hlInterval); onSpinEnd(targetName); }
+        }, 100);
+      }
+    }
+
+    animId = requestAnimationFrame(frame);
+  }
+
+  // ============================================================
+  // PARTICLES BURST
+  // ============================================================
+  function burstParticles(x, y) {
+    const container = document.getElementById('particles');
+    const colors = ['#f0c040','#f72585','#4cc9f0','#06d6a0','#f8961e','#fff'];
+    for (let i = 0; i < 60; i++) {
+      const p   = document.createElement('div');
+      p.className = 'particle';
+      const angle = Math.random() * Math.PI * 2;
+      const dist  = 80 + Math.random() * 280;
+      const tx    = Math.cos(angle) * dist;
+      const ty    = Math.sin(angle) * dist - 60;
+      const dur   = 0.7 + Math.random() * 0.8;
+      const rot   = (Math.random() - 0.5) * 720;
+      p.style.cssText = `
+        left:${x}px; top:${y}px;
+        background:${colors[Math.floor(Math.random()*colors.length)]};
+        width:${4 + Math.random()*8}px;
+        height:${4 + Math.random()*8}px;
+        border-radius:${Math.random() > .5 ? '50%' : '2px'};
+        --tx:${tx}px; --ty:${ty}px; --rot:${rot}deg; --dur:${dur}s;
+      `;
+      container.appendChild(p);
+      setTimeout(() => p.remove(), dur * 1000 + 100);
+    }
+  }
+
+  // ============================================================
+  // AFTER SPIN
+  // ============================================================
+  let pendingWinner = null; // holds winner name until user confirms
+
+  function onSpinEnd(winnerName) {
+    pendingWinner = winnerName;
+
+    // Rank: first out = wCount, second out = wCount-1, ..., last out = 1
+    const wCount = parseInt(document.getElementById('winnerCount').value) || 1;
+    const rank = wCount - winners.length;
+
+    // Add to winners list as object with fixed rank
+    winners.push({ name: winnerName, rank });
+
+    const popup = document.getElementById('winnerPopup');
+
+    if (rank === 1) {
+      // GRAND FINALE — special popup, no continue button, hide normal header
+      popup.classList.add('finale');
+      document.querySelector('.popup-trophy').style.display      = 'none';
+      document.querySelector('.popup-winner-label').style.display = 'none';
+      document.querySelector('.popup-winner-name').style.display  = 'none';
+      document.querySelector('.popup-winner-order').style.display = 'none';
+      document.getElementById('popupStep1').style.display  = 'none';
+      document.getElementById('popupStep2').style.display  = 'none';
+      document.getElementById('popupFinale').style.display = 'block';
+      document.getElementById('popupFinaleName').textContent = winnerName;
+      // Extra big burst for finale
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => burstParticles(
+          window.innerWidth * (0.1 + Math.random() * 0.8),
+          window.innerHeight * (0.1 + Math.random() * 0.6)
+        ), i * 200);
+      }
+    } else {
+      // Normal popup — show normal header, reset to step 1
+      popup.classList.remove('finale');
+      document.querySelector('.popup-trophy').style.display      = '';
+      document.querySelector('.popup-winner-label').style.display = '';
+      document.querySelector('.popup-winner-name').style.display  = '';
+      document.querySelector('.popup-winner-order').style.display = '';
+      document.getElementById('popupName').textContent  = winnerName;
+      document.getElementById('popupOrder').textContent = `Pemenang ke-${rank}`;
+      document.getElementById('popupConfirmName').textContent = winnerName;
+      document.getElementById('popupStep1').style.display  = 'block';
+      document.getElementById('popupStep2').style.display  = 'none';
+      document.getElementById('popupFinale').style.display = 'none';
+      burstParticles(window.innerWidth / 2, window.innerHeight / 2);
+    }
+
+    popup.style.display = 'flex';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => popup.classList.add('visible'));
+    });
+
+    renderWinnerList();
+    updateStatus();
+  }
+
+  function showConfirmStep() {
+    document.getElementById('popupStep1').style.display = 'none';
+    document.getElementById('popupStep2').style.display = 'block';
+  }
+
+  function cancelConfirm() {
+    document.getElementById('popupStep1').style.display = 'block';
+    document.getElementById('popupStep2').style.display = 'none';
+  }
+
+  function closeFinale() {
+    if (pendingWinner !== null) {
+      names = names.filter(n => n !== pendingWinner);
+      pendingWinner = null;
+    }
+    // Restore normal popup elements for next use
+    document.querySelector('.popup-trophy').style.display      = '';
+    document.querySelector('.popup-winner-label').style.display = '';
+    document.querySelector('.popup-winner-name').style.display  = '';
+    document.querySelector('.popup-winner-order').style.display = '';
+    const popup = document.getElementById('winnerPopup');
+    popup.classList.remove('visible');
+    popup.classList.remove('finale');
+    setTimeout(() => { popup.style.display = 'none'; }, 400);
+    drawWheel();
+    updateStatus();
+    document.getElementById('btnSpin').disabled = true;
+    document.getElementById('btnCopyResults').style.display = 'block';
+    document.getElementById('statusBar').innerHTML = `✅ Semua pemenang telah dipilih!`;
+  }
+
+  function closePopup() {
+    // Now actually remove the winner from the wheel
+    if (pendingWinner !== null) {
+      names = names.filter(n => n !== pendingWinner);
+      pendingWinner = null;
+    }
+
+    const popup = document.getElementById('winnerPopup');
+    popup.classList.remove('visible');
+    setTimeout(() => { popup.style.display = 'none'; }, 400);
+
+    drawWheel();
+    updateStatus();
+
+    const wCount = parseInt(document.getElementById('winnerCount').value);
+    if (winners.length >= wCount) {
+      document.getElementById('btnSpin').disabled = true;
+      document.getElementById('btnCopyResults').style.display = 'block';
+      document.getElementById('statusBar').innerHTML = `✅ Semua <span>${wCount}</span> pemenang telah dipilih!`;
+    } else if (names.length === 0) {
+      document.getElementById('btnSpin').disabled = true;
+      document.getElementById('statusBar').innerHTML = `⚠ Tidak ada nama tersisa.`;
+    } else {
+      document.getElementById('btnSpin').disabled = false;
+      document.getElementById('btnSpin').classList.add('pulsing');
+    }
+  }
+
+  // ============================================================
+  // RENDER WINNERS
+  // ============================================================
+  function renderWinnerList() {
+    const list = document.getElementById('winnerList');
+    if (winners.length === 0) {
+      list.innerHTML = `<div class="empty-state"><span class="icon">🏅</span>Pemenang akan muncul di sini</div>`;
+      return;
+    }
+    // Sort by rank descending so rank 1 is at top, rank N at bottom
+    const sorted = [...winners].sort((a, b) => a.rank - b.rank);
+    list.innerHTML = sorted.map(w =>
+      `<div class="winner-item">
+        <div class="winner-num">${w.rank}</div>
+        <div class="winner-name-text">${escHtml(w.name)}</div>
+      </div>`
+    ).join('');
+  }
+
+  function updateStatus() {
+    const wCount = parseInt(document.getElementById('winnerCount').value) || 1;
+    const remain = wCount - winners.length;
+    document.getElementById('statusBar').innerHTML =
+      `<span>${names.length}</span> nama di wheel &nbsp;·&nbsp; ` +
+      `<span>${winners.length}</span> pemenang &nbsp;·&nbsp; ` +
+      `Sisa <span>${remain}</span> putaran`;
+  }
+
+  function copyResults() {
+    const sorted = [...winners].sort((a, b) => a.rank - b.rank);
+    const text = sorted.map(w => `${w.rank}. ${w.name}`).join('\n');
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById('btnCopyResults');
+      btn.textContent = '✅ Tersalin!';
+      setTimeout(() => { btn.textContent = '📋 Salin Hasil'; }, 2000);
+    });
+  }
+
+  function resetAll() {
+    if (animId) cancelAnimationFrame(animId);
+    names = []; winners = []; controlled = []; spinning = false; rotation = 0; lastTickAngle = 0; pendingWinner = null;
+    document.getElementById('nameList').value       = '';
+    document.getElementById('controlledList').value = '';
+    document.getElementById('winnerCount').value    = '1';
+    document.getElementById('btnSpin').disabled     = true;
+    document.getElementById('btnSpin').classList.remove('pulsing');
+    document.getElementById('btnCopyResults').style.display = 'none';
+    document.getElementById('winnerPopup').style.display = 'none';
+    document.getElementById('winnerPopup').classList.remove('visible');
+    document.getElementById('centerCol').classList.remove('spinning');
+    document.getElementById('wheelCanvas').classList.remove('spinning-glow');
+    document.getElementById('wheelHub').classList.remove('spinning-hub');
+    document.getElementById('suspenseBar').classList.remove('show');
+    document.getElementById('suspenseFill').style.width = '0%';
+    hideError();
+    renderWinnerList();
+    drawWheel();
+    document.getElementById('statusBar').innerHTML = `Masukkan nama dan klik <span>Terapkan</span>`;
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg; el.classList.add('show');
+  }
+  function hideError() { document.getElementById('errorMsg').classList.remove('show'); }
+  function escHtml(str) { return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  drawWheel();
+</script>
+</body>
+</html>
