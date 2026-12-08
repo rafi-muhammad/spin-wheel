@@ -1,16 +1,16 @@
 # 🎡 SpinWheel
 
-Aplikasi spin wheel interaktif berbasis HTML murni untuk pengundian pemenang secara acak maupun terprioritas. Tidak perlu instalasi, tidak perlu server — cukup buka file HTML di browser.
+Aplikasi spin wheel interaktif berbasis HTML murni untuk pengundian pemenang secara acak maupun terprioritas. Tidak perlu instalasi, tidak perlu server - cukup buka file HTML di browser.
 
 ---
 
 ## ✨ Fitur
 
 - **Spin wheel animasi** dengan efek suara, partikel, dan glow
-- **Mode random** — pemenang dipilih secara acak setiap putaran
-- **Mode prioritas** — tentukan siapa yang menang di urutan tertentu, sisanya tetap random
-- **Urutan pemenang terbalik** — pemenang ke-N keluar duluan, juara 1 keluar terakhir
-- **Grand finale** — animasi perayaan khusus saat juara pertama diumumkan
+- **Mode random** - pemenang dipilih secara acak setiap putaran
+- **Mode prioritas** - tentukan siapa yang menang di urutan tertentu, sisanya tetap random
+- **Urutan pemenang terbalik** - pemenang ke-N keluar duluan, juara 1 keluar terakhir
+- **Grand finale** - animasi perayaan khusus saat juara pertama diumumkan
 - **Hasil pemenang** ditampilkan di panel kanan secara real-time
 - **Salin hasil** ke clipboard dengan satu klik
 - Berjalan 100% offline, tidak ada dependency eksternal
@@ -82,7 +82,7 @@ Setiap kali spin berhenti:
 - HTML5 Canvas (render wheel)
 - Web Audio API (efek suara tick & reveal)
 - CSS3 Animations & Transitions
-- Vanilla JavaScript — tanpa framework, tanpa library
+- Vanilla JavaScript - tanpa framework, tanpa library
 
 ---
 
@@ -97,4 +97,4 @@ spinwheel/
 
 ## 📄 Lisensi
 
-MIT License — bebas digunakan, dimodifikasi, dan didistribusikan.
+MIT License - bebas digunakan, dimodifikasi, dan didistribusikan.
